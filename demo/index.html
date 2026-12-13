@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pjesma po mjeri – demo</title>
+<meta name="claude:search" content="Demo web aplikacije za personalizirane pjesme na hrvatskom: korisnik ispuni upitnik o osobi, povodu i uspomenama, odabere žanr, glas, tempo i instrumente, dobije tekst pjesme koji može urediti i zatim preslušava dvije probne verzije. Topla tamna pozornica s koraljnim naglascima, nalik Suno ili servisima za pjesme po narudžbi.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#fff4ec,#1d0f22);--ink:light-dark(#24122a,#fbeee6);--muted:light-dark(#6d5872,#c9b5c9);
+ --panel:light-dark(#ffffff,#2b1832);--line:light-dark(#ecd7cb,#4a3050);
+ --stage:#2a1530;--stage-ink:#fff1e8;--acc:#ff5a3c;--acc-ink:#fff;--sun:#ffc24a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Unbounded,Inter,sans-serif;line-height:1.08;margin:0}
+.hero{background:var(--stage);color:var(--stage-ink);padding:28px 16px 120px;position:relative;overflow:hidden}
+.hero .in{max-width:1100px;margin:0 auto;position:relative;z-index:1}
+.brand{font-family:Unbounded,sans-serif;font-weight:700;font-size:18px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.brand b{color:var(--acc)}
+.tag{font:600 13px Inter,sans-serif;background:var(--sun);color:#2a1530;border-radius:99px;padding:5px 12px}
+.hero h1{font-size:clamp(32px,5.4vw,52px);margin:36px 0 14px;max-width:16ch}
+.hero p{max-width:56ch;color:#e6cfd9;font-size:17px;margin:0}
+.wave{position:absolute;z-index:0;inset:auto 0 0 0;height:96px;display:flex;align-items:flex-end;gap:5px;padding:0 10px;opacity:.4}
+.wave i{flex:1;background:linear-gradient(var(--acc),var(--sun));border-radius:6px 6px 0 0}
+main{max-width:860px;margin:-92px auto 0;padding:0 16px 60px;position:relative;z-index:2}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,4vw,34px);box-shadow:0 20px 50px -30px rgba(42,21,48,.55)}
+.meta{display:flex;justify-content:space-between;color:var(--muted);font-size:14px;gap:10px}
+.bar{height:6px;background:var(--line);border-radius:9px;overflow:hidden;margin:8px 0 22px}
+.bar div{height:100%;background:var(--acc);transition:width .3s}
+.card h2{font-size:clamp(22px,3.4vw,30px);margin-bottom:6px}
+label{display:block;font-weight:600;margin:18px 0 7px}
+.hint{font-weight:400;color:var(--muted);font-size:14px}
+input,textarea{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;font:16px Inter,sans-serif;background:var(--bg);color:var(--ink)}
+textarea{min-height:88px;resize:vertical}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;padding:9px 16px;font:500 15px Inter,sans-serif;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.row{display:flex;justify-content:space-between;gap:12px;margin-top:28px;flex-wrap:wrap}
+.btn{min-height:48px;border:0;border-radius:99px;padding:12px 26px;background:var(--acc);color:var(--acc-ink);font:600 16px Inter,sans-serif;cursor:pointer}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.lyrics{white-space:pre-wrap;font-size:17px;line-height:1.7;background:var(--bg);border-radius:14px;padding:18px;margin-top:14px}
+.lyrics.edit{min-height:420px;font:17px/1.7 Inter,sans-serif}
+.price{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:22px;padding:18px;border-radius:16px;background:var(--stage);color:var(--stage-ink)}
+.price strong{font:700 30px Unbounded,sans-serif}
+.price small{display:block;color:#e6cfd9}
+.ver{border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px}
+.ver h3{font-size:17px;margin-bottom:8px}
+audio{width:100%}
+.note{font-size:14px;color:var(--muted);margin-top:10px}
+.err{color:#d6332a;margin-top:10px}
+.spin{width:42px;height:42px;border:5px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:s 1s linear infinite;margin:18px auto}
+@keyframes s{to{transform:rotate(360deg)}}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:28px}
+.how div{border-top:3px solid var(--acc);padding-top:10px}
+.how b{display:block;font-family:Unbounded,sans-serif;font-size:15px;margin-bottom:4px}
+.center{text-align:center}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}.bar div{transition:none}}
+</style>
+</head>
+<body>
+<section class="hero"><div class="in">
+ <div class="brand"><span>Pjesma<b>.</b>po mjeri</span><span class="tag">Demo verzija</span></div>
+ <h1>Pjesma napisana samo za nekoga posebnog</h1>
+ <p>Ispričaj priču, odaberi žanr, glas i instrumente. Tekst dobiješ odmah, a gotovu pjesmu u dvije verzije.</p>
+</div><div class="wave" id="wave"></div></section>
+
+<main>
+ <div class="card" id="app"></div>
+ <div class="how">
+  <div><b>Ispričaj priču</b>Za koga je, povod, uspomene i poruka.</div>
+  <div><b>Odaberi zvuk</b>Žanr, glas, raspoloženje, tempo i instrumenti.</div>
+  <div><b>Uredi tekst</b>Pročitaj tekst i promijeni što želiš.</div>
+  <div><b>Preslušaj</b>Dvije verzije, odaberi omiljenu i preuzmi.</div>
+ </div>
+</main>
+
+<script>
+{
+const OCC=["Rođendan","Godišnjica","Vjenčanje","Valentinovo","Za mamu","Za tatu","Za prijatelja","Rođenje djeteta","Umirovljenje","Isprika","Samo tako"];
+const GEN=[["pop","Pop"],["balada","Pop balada"],["tamburica","Tamburica"],["rock","Rock"],["klapa","Dalmatinska / klapa"],["narodna","Zabavna narodna"],["rap","Rap / hip-hop"],["country","Country"],["jazz","Jazz / swing"],["djecja","Dječja pjesma"]];
+const VOI=[["muski","Muški vokal"],["zenski","Ženski vokal"],["duet","Duet"]];
+const MOOD=["Romantično","Veselo","Emotivno","Smiješno","Nostalgično","Svečano"];
+const TEMPO=[["sporo","Sporo"],["srednje","Srednje"],["brzo","Brzo"]];
+const INS=[["akusticna","Akustična gitara"],["elektricna","Električna gitara"],["klavir","Klavir"],["tamburice","Tamburice"],["harmonika","Harmonika"],["violina","Violina"],["gudaci","Gudači"],["bubnjevi","Bubnjevi"],["bas","Bas"],["sintesajzer","Sintesajzer"],["saksofon","Saksofon"],["mandolina","Mandolina"]];
+const PRICE="19,90 €";
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const lab=(arr,id)=>(arr.find(a=>a[0]===id)||[,id])[1];
+
+const wave=document.getElementById("wave");
+wave.innerHTML=Array.from({length:48},(_,i)=>`<i style="height:${20+Math.abs(Math.sin(i*.55))*70+Math.abs(Math.cos(i*1.7))*30}%"></i>`).join("");
+
+const app=document.getElementById("app");
+let r={name:"",relation:"",occasion:"",memory:"",joke:"",message:"",genre:"",voice:"",mood:"",tempo:"srednje",instruments:[]};
+let step=0,title="",lyrics="",phase="form",err="",editing=false,versions=[];
+let sampleP=null,dlP=null;
+try{sampleP=window.claude?.use("sample");dlP=window.claude?.use("downloads")}catch(e){}
+
+const chips=(key,items,multi)=>`<div class="chips">${items.map(([id,l])=>{const on=multi?r[key].includes(id):r[key]===id;return `<button type="button" class="chip" data-k="${key}" data-v="${esc(id)}" data-m="${multi?1:0}" aria-pressed="${on}">${esc(l)}</button>`}).join("")}</div>`;
+const pairs=a=>a.map(x=>[x,x]);
+
+const STEPS=[
+ {t:"Za koga je pjesma?",ok:()=>r.name.trim()&&r.occasion,h:()=>`
+  <label for="name">Ime osobe <span class="hint">(može i nadimak)</span></label><input id="name" data-f="name" value="${esc(r.name)}" placeholder="npr. Ana">
+  <label for="relation">Tko ti je ta osoba?</label><input id="relation" data-f="relation" value="${esc(r.relation)}" placeholder="npr. supruga, najbolji prijatelj, mama">
+  <label>Povod</label>${chips("occasion",pairs(OCC))}`},
+ {t:"Ispričaj nam vašu priču",ok:()=>r.memory.trim().length>4||r.message.trim().length>4,h:()=>`
+  <label for="memory">Omiljena zajednička uspomena</label><textarea id="memory" data-f="memory" placeholder="Gdje ste se upoznali, nezaboravno putovanje, poseban trenutak…">${esc(r.memory)}</textarea>
+  <label for="joke">Interna šala ili nešto po čemu je posebna <span class="hint">(neobavezno)</span></label><textarea id="joke" data-f="joke" placeholder="Nadimak, navika, omiljena izreka…">${esc(r.joke)}</textarea>
+  <label for="message">Što joj ili mu želiš poručiti?</label><textarea id="message" data-f="message" placeholder="Hvala ti što…, volim te jer…">${esc(r.message)}</textarea>`},
+ {t:"Kako pjesma treba zvučati?",ok:()=>r.genre&&r.voice&&r.mood,h:()=>`
+  <label>Žanr</label>${chips("genre",GEN)}<label>Glas</label>${chips("voice",VOI)}
+  <label>Raspoloženje</label>${chips("mood",pairs(MOOD))}<label>Tempo</label>${chips("tempo",TEMPO)}`},
+ {t:"Odaberi instrumente",ok:()=>true,h:()=>`<p class="hint">Do 5 instrumenata. Ako ništa ne odabereš, prilagodit ćemo ih žanru.</p>${chips("instruments",INS,true)}`},
+];
+
+function render(){
+ if(phase==="form"){
+  const s=STEPS[step];
+  app.innerHTML=`<div class="meta"><span>Korak ${step+1} od ${STEPS.length}</span><span>oko 5 minuta</span></div>
+   <div class="bar"><div style="width:${(step+1)/STEPS.length*100}%"></div></div>
+   <h2>${s.t}</h2>${s.h()}${err?`<p class="err">${esc(err)}</p>`:""}
+   <div class="row"><button class="btn ghost" id="back" ${step?"":"disabled"}>Natrag</button>
+   <button class="btn" id="next" ${s.ok()?"":"disabled"}>${step<STEPS.length-1?"Dalje":"Napiši tekst"}</button></div>`;
+ } else if(phase==="writing"){
+  app.innerHTML=`<h2>Pišemo tekst za ${esc(r.name)}…</h2><div class="spin"></div><div class="lyrics" id="live">${esc(lyrics)}</div>`;
+ } else if(phase==="lyrics"){
+  app.innerHTML=`<h2>Tekst je spreman</h2><p class="hint">Pročitaj ga. Ako želiš nešto promijeniti, klikni Uredi tekst.</p>
+   ${editing?`<label for="title">Naslov</label><input id="title" value="${esc(title)}"><label for="ly">Tekst <span class="hint">(oznake [Strofa], [Refren], [Most] ostavi u zasebnim redcima)</span></label><textarea id="ly" class="lyrics edit">${esc(lyrics)}</textarea>`
+   :`<h3 style="margin-top:14px">${esc(title)}</h3><div class="lyrics">${esc(lyrics)}</div>`}
+   <div class="row"><button class="btn ghost" id="edit">${editing?"Spremi promjene":"Uredi tekst"}</button><button class="btn ghost" id="again">Novi tekst</button></div>
+   <div class="price"><div><small>Jednokratno plaćanje</small><strong>${PRICE}</strong><small>U demu se ništa ne naplaćuje.</small></div><button class="btn" id="pay">Plati i snimi pjesmu</button></div>
+   ${err?`<p class="err">${esc(err)}</p>`:""}`;
+ } else if(phase==="recording"){
+  app.innerHTML=`<div class="center"><h2>Snimamo pjesmu…</h2><div class="spin"></div><p class="hint">Izrađujemo dvije verzije: ${esc(lab(GEN,r.genre))}, ${esc(lab(VOI,r.voice).toLowerCase())}.</p></div>`;
+ } else if(phase==="done"){
+  app.innerHTML=`<h2>Tvoja pjesma je gotova!</h2><p class="hint">${esc(title)}</p>
+   ${versions.map((v,i)=>`<div class="ver"><h3>Verzija ${i+1}</h3><audio controls src="${v.url}"></audio>
+   <div class="row" style="margin-top:10px"><button class="btn ghost" data-dl="${i}" hidden>Preuzmi verziju ${i+1}</button></div></div>`).join("")}
+   <p class="note">Demo: ovo je probna instrumentalna skica po odabranom žanru, tempu i instrumentima. U pravoj aplikaciji pjesmu s tvojim tekstom otpjeva AI pjevač.</p>
+   <h3 style="margin-top:22px">${esc(title)}</h3><div class="lyrics">${esc(lyrics)}</div>
+   <div class="row"><button class="btn" id="restart">Napravi novu pjesmu</button></div>`;
+  dlP&&dlP.then(d=>{if(d)app.querySelectorAll("[data-dl]").forEach(b=>b.hidden=false)}).catch(()=>{});
+ }
+}
+
+app.addEventListener("input",e=>{
+ const f=e.target.dataset.f;if(!f)return;r[f]=e.target.value;
+ const n=document.getElementById("next");if(n)n.disabled=!STEPS[step].ok();
+});
+app.addEventListener("click",async e=>{
+ const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.k){const k=b.dataset.k,v=b.dataset.v;
+  if(b.dataset.m==="1"){r[k]=r[k].includes(v)?r[k].filter(x=>x!==v):[...r[k],v].slice(-5)}else r[k]=v;
+  render();return}
+ if(b.id==="back"){step--;err="";render()}
+ else if(b.id==="next"){if(step<STEPS.length-1){step++;render()}else writeLyrics()}
+ else if(b.id==="edit"){if(editing){title=document.getElementById("title").value;lyrics=document.getElementById("ly").value}editing=!editing;render()}
+ else if(b.id==="again"){writeLyrics()}
+ else if(b.id==="pay"){record()}
+ else if(b.id==="restart"){r={...r,name:"",relation:"",occasion:"",memory:"",joke:"",message:""};step=0;phase="form";versions=[];render()}
+ else if(b.dataset.dl){const v=versions[+b.dataset.dl];try{const d=await dlP;await d.save({filename:`${title||"pjesma"} - verzija ${+b.dataset.dl+1}.wav`,data:v.blob})}catch(x){}}
+});
+
+function brief(){return `Za koga: ${r.name} (${r.relation||"-"})
+Povod: ${r.occasion}
+Raspoloženje: ${r.mood}
+Žanr: ${lab(GEN,r.genre)}
+Glas: ${lab(VOI,r.voice)}
+Zajednička uspomena: ${r.memory||"-"}
+Interna šala / posebnost: ${r.joke||"-"}
+Poruka: ${r.message||"-"}`}
+
+const PROMPT=()=>`Ti si iskusan hrvatski tekstopisac. Napiši osobnu pjesmu po narudžbi na hrvatskom jeziku (dijalekt samo ako ga žanr traži, npr. slavonski za tamburicu, dalmatinski za klapu).
+Pravila:
+- Struktura: [Strofa 1], [Refren], [Strofa 2], [Refren], [Most], [Refren]. Oznake piši točno tako, svaka u svom retku.
+- Strofe 4 do 6 stihova, refren 4 stiha koji se lako pamti i sadrži ime osobe.
+- Stihovi se rimuju i imaju ujednačen broj slogova da se mogu pjevati.
+- Prirodno utkaj konkretne detalje iz upitnika.
+- Bez navodnika, bez imena stvarnih izvođača ili citata postojećih pjesama.
+- Prvi redak odgovora je samo naslov pjesme, zatim prazan redak, zatim tekst. Ništa drugo ne piši.
+
+Upitnik:
+${brief()}`;
+
+function split(t){const a=t.trim().split("\n");return [a[0].replace(/^#+\s*|\*\*/g,"").trim(),a.slice(1).join("\n").trim()]}
+
+async function writeLyrics(){
+ phase="writing";lyrics="";err="";editing=false;render();
+ let sample=null;try{sample=await Promise.race([sampleP,new Promise(res=>setTimeout(()=>res(null),8000))])}catch(e){}
+ if(sample){
+  try{
+   const out=await sample(PROMPT(),{modelTier:"default",cache:false,onText:({text})=>{const el=document.getElementById("live");if(el)el.textContent=text}});
+   [title,lyrics]=split(out.text);phase="lyrics";render();return;
+  }catch(x){err=x.code==="rate_limited"?"Previše zahtjeva, pričekaj malo pa pokušaj ponovno. Prikazan je ogledni tekst.":"Pravi tekst trenutno nije dostupan, prikazan je ogledni tekst."}
+ }
+ [title,lyrics]=demoLyrics();phase="lyrics";render();
+}
+
+function demoLyrics(){const n=r.name||"ti";
+ return [`Pjesma za ${n}`,`[Strofa 1]
+Sjećam se dana kad sve je počelo,
+tvoj osmijeh jutro je razbudio,
+${(r.memory||"svaki trenutak s tobom bio je lijep").slice(0,70)},
+i srce moje tad je zapjevalo.
+
+[Refren]
+${n}, ${n}, ova pjesma je za tebe,
+nosi je vjetar preko neba,
+${n}, ${n}, uz tebe sve je lakše,
+ti si sve što mi treba.
+
+[Strofa 2]
+${(r.joke||"smijemo se stvarima koje znamo samo mi").slice(0,70)},
+dani lete kao ptice,
+${(r.message||"hvala ti za svaki dan").slice(0,70)},
+s tobom sretne su mi sve stranice.
+
+[Refren]
+${n}, ${n}, ova pjesma je za tebe,
+nosi je vjetar preko neba,
+${n}, ${n}, uz tebe sve je lakše,
+ti si sve što mi treba.`]}
+
+// ---------- Probna glazba (Web Audio) ----------
+const STYLE={
+ pop:{bpm:112,prog:[0,7,9,5],ins:["klavir","bas","bubnjevi","sintesajzer"],swing:0},
+ balada:{bpm:72,prog:[0,9,5,7],ins:["klavir","gudaci","bas"],swing:0},
+ tamburica:{bpm:126,prog:[0,5,7,0],ins:["tamburice","bas","harmonika"],swing:0},
+ rock:{bpm:128,prog:[0,10,5,0],ins:["elektricna","bas","bubnjevi"],swing:0},
+ klapa:{bpm:80,prog:[0,5,7,0],ins:["akusticna","gudaci","bas"],swing:0},
+ narodna:{bpm:120,prog:[9,2,4,9],ins:["harmonika","bas","bubnjevi","violina"],swing:0},
+ rap:{bpm:90,prog:[9,5,0,7],ins:["sintesajzer","bas","bubnjevi","klavir"],swing:.12},
+ country:{bpm:104,prog:[0,5,7,0],ins:["akusticna","mandolina","bas"],swing:.1},
+ jazz:{bpm:118,prog:[2,7,0,9],ins:["klavir","bas","saksofon","bubnjevi"],swing:.18},
+ djecja:{bpm:116,prog:[0,5,7,0],ins:["klavir","bas","sintesajzer"],swing:0},
+};
+const TMUL={sporo:.82,srednje:1,brzo:1.2};
+const MINOR=new Set([9,2,4]);
+const hz=m=>440*2**((m-69)/12);
+function rng(seed){return()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}}
+
+function voice(ctx,out,ins,f,t,d,vel){
+ const g=ctx.createGain(),o=ctx.createOscillator(),lp=ctx.createBiquadFilter();lp.type="lowpass";
+ let a=.01,rel=d,peak=.25*vel,type="triangle",cut=4000,sus=true,trem=0;
+ switch(ins){
+  case"klavir":type="triangle";rel=Math.max(d,1.2);sus=false;cut=3500;break;
+  case"akusticna":type="sawtooth";rel=.9;sus=false;cut=2200;peak*=.7;break;
+  case"elektricna":type="square";cut=1800;peak*=.45;break;
+  case"tamburice":case"mandolina":type="sawtooth";rel=.35;sus=false;cut=3200;peak*=.6;trem=ins==="tamburice"?14:10;break;
+  case"harmonika":type="sawtooth";a=.04;cut=2400;peak*=.4;trem=5;break;
+  case"violina":case"gudaci":type="sawtooth";a=ins==="gudaci"?.35:.08;cut=2600;peak*=.35;break;
+  case"sintesajzer":type="square";a=.05;cut=1400;peak*=.3;break;
+  case"saksofon":type="sawtooth";a=.05;cut=1600;peak*=.45;break;
+  case"bas":type="sine";rel=d;peak*=1.4;cut=800;break;
+ }
+ o.type=type;o.frequency.value=f;lp.frequency.value=cut;
+ o.connect(lp);lp.connect(g);g.connect(out);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+a);
+ if(sus){g.gain.setValueAtTime(peak,t+Math.max(a,d-.05));g.gain.linearRampToValueAtTime(0,t+d)}
+ else g.gain.exponentialRampToValueAtTime(.0005,t+rel);
+ if(trem){const l=ctx.createOscillator(),lg=ctx.createGain();l.frequency.value=trem;lg.gain.value=peak*.5;l.connect(lg);lg.connect(g.gain);l.start(t);l.stop(t+Math.max(d,rel))}
+ o.start(t);o.stop(t+Math.max(d,rel)+.05);
+}
+function noise(ctx){const b=ctx.createBuffer(1,ctx.sampleRate*.3,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b}
+function drum(ctx,out,kind,t,nb){
+ if(kind==="kick"){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(45,t+.15);g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(g);g.connect(out);o.start(t);o.stop(t+.32)}
+ else{const s=ctx.createBufferSource(),g=ctx.createGain(),f=ctx.createBiquadFilter();s.buffer=nb;f.type=kind==="hat"?"highpass":"bandpass";f.frequency.value=kind==="hat"?7000:1800;g.gain.setValueAtTime(kind==="hat"?.12:.45,t);g.gain.exponentialRampToValueAtTime(.001,t+(kind==="hat"?.05:.18));s.connect(f);f.connect(g);g.connect(out);s.start(t);s.stop(t+.3)}
+}
+
+async function compose(seed){
+ const st=STYLE[r.genre]||STYLE.pop,rand=rng(seed*7919+r.name.length*31+1);
+ const bpm=st.bpm*(TMUL[r.tempo]||1),beat=60/bpm,bars=16,dur=bars*4*beat+2.5,sr=44100;
+ const ctx=new OfflineAudioContext(2,Math.ceil(dur*sr),sr);
+ const master=ctx.createGain();master.gain.value=.55;
+ const comp=ctx.createDynamicsCompressor();master.connect(comp);comp.connect(ctx.destination);
+ let ins=r.instruments.length?[...r.instruments]:[...st.ins];
+ if(!ins.includes("bas"))ins.push("bas");
+ const drums=ins.includes("bubnjevi");ins=ins.filter(i=>i!=="bubnjevi");
+ const lead=ins.find(i=>["saksofon","violina","harmonika","elektricna","sintesajzer","tamburice","mandolina"].includes(i))||ins.find(i=>i!=="bas")||"klavir";
+ const comp2=ins.filter(i=>i!=="bas"&&i!==lead);
+ const key=seed===1?60:62, prog=seed===1?st.prog:[...st.prog.slice(2),...st.prog.slice(0,2)];
+ const nb=noise(ctx);
+ const sw=i=>i%2?st.swing*beat:0;
+ let prev=key+12;
+ for(let bar=0;bar<bars;bar++){
+  const root=key+prog[bar%4],minor=MINOR.has(prog[bar%4]),ch=[0,minor?3:4,7].map(x=>root+x),t0=1+bar*4*beat;
+  voice(ctx,master,"bas",hz(root-24),t0,2*beat,1);voice(ctx,master,"bas",hz(root-24+(bar%2?7:0)),t0+2*beat,2*beat,.9);
+  comp2.forEach((c,ci)=>{
+   if(["gudaci","harmonika","sintesajzer"].includes(c)&&ci%2===0)ch.forEach(n=>voice(ctx,master,c,hz(n),t0,4*beat,.5));
+   else for(let b=0;b<8;b++){if(c==="klavir"&&b%2)continue;const n=ch[(b+ci)%3]+(b%4===3?12:0);voice(ctx,master,c,hz(n),t0+b*beat/2+sw(b),beat/2,b%2?.5:.75)}
+  });
+  if(bar>=2){ // melodija ulazi nakon uvoda
+   let pos=0;while(pos<4){const len=[.5,.5,1,1,1.5,2][Math.floor(rand()*6)];const l=Math.min(len,4-pos);
+    if(rand()>.15){const cands=[...ch,...ch.map(n=>n+12),root+2,root+9].map(n=>n+12).filter(n=>Math.abs(n-prev)<=7);const n=cands.length?cands[Math.floor(rand()*cands.length)]:ch[0]+12;prev=n;voice(ctx,master,lead,hz(n),t0+pos*beat+sw(pos*2),l*beat*.95,.8)}
+    pos+=l}
+  }
+  if(drums)for(let b=0;b<8;b++){const t=t0+b*beat/2+sw(b);drum(ctx,master,"hat",t,nb);if(b%4===0)drum(ctx,master,"kick",t,nb);if(b%4===2)drum(ctx,master,"snare",t,nb)}
+ }
+ const buf=await ctx.startRendering();return wav(buf);
+}
+function wav(buf){const n=buf.length,ch=2,ab=new ArrayBuffer(44+n*ch*2),v=new DataView(ab),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+ w(0,"RIFF");v.setUint32(4,36+n*ch*2,true);w(8,"WAVE");w(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,ch,true);v.setUint32(24,buf.sampleRate,true);v.setUint32(28,buf.sampleRate*ch*2,true);v.setUint16(32,ch*2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*ch*2,true);
+ const L=buf.getChannelData(0),R=buf.getChannelData(1);let o=44;for(let i=0;i<n;i++){for(const s of[L[i],R[i]]){v.setInt16(o,Math.max(-1,Math.min(1,s))*32767,true);o+=2}}
+ return new Blob([ab],{type:"audio/wav"})}
+
+async function record(){
+ phase="recording";err="";render();
+ try{
+  const blobs=[await compose(1),await compose(2)];
+  versions.forEach(v=>URL.revokeObjectURL(v.url));
+  versions=blobs.map(b=>({blob:b,url:URL.createObjectURL(b)}));phase="done";
+ }catch(x){err="Snimanje nije uspjelo u ovom pregledniku. Pokušaj u Chromeu ili Safariju.";phase="lyrics"}
+ render();
+}
+
+render();
+}
+</script>
+</body>
+</html>
