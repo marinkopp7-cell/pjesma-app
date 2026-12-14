@@ -139,7 +139,8 @@ function render(){
   app.innerHTML=`<div class="center"><h2>Snimamo pjesmu…</h2><div class="spin"></div><p class="hint">Izrađujemo dvije verzije: ${esc(lab(GEN,r.genre))}, ${esc(lab(VOI,r.voice).toLowerCase())}.</p></div>`;
  } else if(phase==="done"){
   app.innerHTML=`<h2>Tvoja pjesma je gotova!</h2><p class="hint">${esc(title)}</p>
-   ${versions.map((v,i)=>`<div class="ver"><h3>Verzija ${i+1}</h3><audio controls src="${v.url}"></audio>
+   ${versions.map((v,i)=>`<div class="ver"><h3>Verzija ${i+1}</h3><button class="btn" data-play="${i}" style="width:100%">▶ Pusti verziju ${i+1}</button>
+   <audio controls preload="auto" src="${v.url}" style="margin-top:10px"></audio>
    <div class="row" style="margin-top:10px"><button class="btn ghost" data-dl="${i}" hidden>Preuzmi verziju ${i+1}</button></div></div>`).join("")}
    <p class="note">Demo: ovo je probna instrumentalna skica po odabranom žanru, tempu i instrumentima. U pravoj aplikaciji pjesmu s tvojim tekstom otpjeva AI pjevač.</p>
    <h3 style="margin-top:22px">${esc(title)}</h3><div class="lyrics">${esc(lyrics)}</div>
@@ -161,8 +162,9 @@ app.addEventListener("click",async e=>{
  else if(b.id==="next"){if(step<STEPS.length-1){step++;render()}else writeLyrics()}
  else if(b.id==="edit"){if(editing){title=document.getElementById("title").value;lyrics=document.getElementById("ly").value}editing=!editing;render()}
  else if(b.id==="again"){writeLyrics()}
- else if(b.id==="pay"){record()}
- else if(b.id==="restart"){r={...r,name:"",relation:"",occasion:"",memory:"",joke:"",message:""};step=0;phase="form";versions=[];render()}
+ else if(b.id==="pay"){unlock();record()}
+ else if(b.dataset.play){togglePlay(+b.dataset.play,b)}
+ else if(b.id==="restart"){stopPlay();r={...r,name:"",relation:"",occasion:"",memory:"",joke:"",message:""};step=0;phase="form";versions=[];render()}
  else if(b.dataset.dl){const v=versions[+b.dataset.dl];try{const d=await dlP;await d.save({filename:`${title||"pjesma"} - verzija ${+b.dataset.dl+1}.wav`,data:v.blob})}catch(x){}}
 });
 
@@ -274,8 +276,8 @@ function drum(ctx,out,kind,t,nb){
 
 async function compose(seed){
  const st=STYLE[r.genre]||STYLE.pop,rand=rng(seed*7919+r.name.length*31+1);
- const bpm=st.bpm*(TMUL[r.tempo]||1),beat=60/bpm,bars=16,dur=bars*4*beat+2.5,sr=44100;
- const ctx=new OfflineAudioContext(2,Math.ceil(dur*sr),sr);
+ const bpm=st.bpm*(TMUL[r.tempo]||1),beat=60/bpm,bars=16,dur=bars*4*beat+2.5,sr=22050;
+ const ctx=new OfflineAudioContext(1,Math.ceil(dur*sr),sr);
  const master=ctx.createGain();master.gain.value=.55;
  const comp=ctx.createDynamicsCompressor();master.connect(comp);comp.connect(ctx.destination);
  let ins=r.instruments.length?[...r.instruments]:[...st.ins];
@@ -301,19 +303,31 @@ async function compose(seed){
   }
   if(drums)for(let b=0;b<8;b++){const t=t0+b*beat/2+sw(b);drum(ctx,master,"hat",t,nb);if(b%4===0)drum(ctx,master,"kick",t,nb);if(b%4===2)drum(ctx,master,"snare",t,nb)}
  }
- const buf=await ctx.startRendering();return wav(buf);
+ const buf=await ctx.startRendering();return {buf,blob:wav(buf)};
 }
-function wav(buf){const n=buf.length,ch=2,ab=new ArrayBuffer(44+n*ch*2),v=new DataView(ab),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+function wav(buf){const n=buf.length,ch=1,ab=new ArrayBuffer(44+n*ch*2),v=new DataView(ab),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
  w(0,"RIFF");v.setUint32(4,36+n*ch*2,true);w(8,"WAVE");w(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,ch,true);v.setUint32(24,buf.sampleRate,true);v.setUint32(28,buf.sampleRate*ch*2,true);v.setUint16(32,ch*2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*ch*2,true);
- const L=buf.getChannelData(0),R=buf.getChannelData(1);let o=44;for(let i=0;i<n;i++){for(const s of[L[i],R[i]]){v.setInt16(o,Math.max(-1,Math.min(1,s))*32767,true);o+=2}}
+ const L=buf.getChannelData(0);let o=44;for(let i=0;i<n;i++){v.setInt16(o,Math.max(-1,Math.min(1,L[i]))*32767,true);o+=2}
  return new Blob([ab],{type:"audio/wav"})}
+
+// Reprodukcija preko Web Audio (radi i na Androidu, gdje <audio> s blob adresom često ne svira)
+let actx=null,src=null,playing=-1;
+function unlock(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume();const b=actx.createBuffer(1,1,22050),s=actx.createBufferSource();s.buffer=b;s.connect(actx.destination);s.start()}catch(e){}}
+function stopPlay(){try{src&&src.stop()}catch(e){}src=null;playing=-1;app.querySelectorAll("[data-play]").forEach(b=>b.textContent="▶ Pusti verziju "+(+b.dataset.play+1))}
+function togglePlay(i,btn){
+ const was=playing;stopPlay();app.querySelectorAll("audio").forEach(a=>a.pause());if(was===i)return;
+ unlock();if(!actx){err="Ovaj preglednik ne može reproducirati zvuk.";return}
+ src=actx.createBufferSource();src.buffer=versions[i].buf;src.connect(actx.destination);
+ src.onended=()=>{if(playing===i)stopPlay()};src.start();playing=i;btn.textContent="❚❚ Zaustavi";
+}
+const dataUrl=b=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(b)});
 
 async function record(){
  phase="recording";err="";render();
  try{
-  const blobs=[await compose(1),await compose(2)];
-  versions.forEach(v=>URL.revokeObjectURL(v.url));
-  versions=blobs.map(b=>({blob:b,url:URL.createObjectURL(b)}));phase="done";
+  stopPlay();
+  const outs=[await compose(1),await compose(2)];
+  versions=await Promise.all(outs.map(async o=>({buf:o.buf,blob:o.blob,url:await dataUrl(o.blob)})));phase="done";
  }catch(x){err="Snimanje nije uspjelo u ovom pregledniku. Pokušaj u Chromeu ili Safariju.";phase="lyrics"}
  render();
 }
